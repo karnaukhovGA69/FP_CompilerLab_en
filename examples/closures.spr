@@ -1,0 +1,4 @@
+let offset = 10 in
+let makeAdder = fn n -> fn x -> offset + n + x in
+let offset = 100 in
+[1, 2, 3] |> map(makeAdder(5))

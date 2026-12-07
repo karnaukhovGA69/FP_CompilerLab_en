@@ -1,88 +1,82 @@
-# FuncPro Homework: Implementing Functional Programming Language!
+# Sprig
 
-The goal of this homework is to invent your own functional programming language and develop an interpreter or compiler for it.
+Sprig is a small functional language implemented in F#. It combines left-to-right data pipelines with explicit, memoized suspensions. A list can hold an ordinary value and a suspended tail, so the same function calls and pipeline syntax work for finite list transformations and for inspecting a stream one node at a time.
 
-You can complete this laboratory work in a group of 2 or 3 people (or more - but this requires instructor's approval):
+## Run Sprig
 
-* 1-2 people - compiler/interpreter + example programs + brief documentation in README.md (you can replace this file with your own documentation)
-* 2-3 people - compiler/interpreter + example programs + more detailed documentation on GitHub Pages
-* 3 or more people - in addition to the above, may include the following:
-  - IDE in browser
-  - Jupyter Notebook support
-  - Translation to JavaScript so the program can be executed in a browser
-  - VS Code extensions
+Install the .NET SDK with F# Interactive. The project was tested with .NET SDK 10 and has no external package dependencies.
 
-## Task
+```sh
+dotnet fsi sprig.fsx examples/factorial.spr
+dotnet fsi sprig.fsx examples/pipeline.spr
+dotnet fsi sprig.fsx examples/closures.spr
+dotnet fsi sprig.fsx examples/stream.spr
+dotnet fsi tests.fsx
+```
 
-Your goal is to invent and implement your own functional programming language. Requirements:
+| Example | What it shows | Output |
+| --- | --- | --- |
+| [Factorial](examples/factorial.spr) | A recursive function with a base case | `3628800` |
+| [Pipeline](examples/pipeline.spr) | Filtering, mapping and reducing a list | `185` |
+| [Closures](examples/closures.spr) | Lexical scope and a function that returns another function | `[16, 17, 18]` |
+| [Stream](examples/stream.spr) | Taking a finite prefix of an infinite sequence | `[7, 8, 9, 10, 11]` |
 
-* It should closely follow the functional programming paradigm, based on either [lambda calculus](https://en.wikipedia.org/wiki/Lambda_calculus) or [combinatory logic](https://en.wikipedia.org/wiki/Combinatory_logic).
-* It should be more or less universal, i.e., implement recursion. Ideally - Turing-complete.
-* At minimum, the language should allow you to program a function to calculate factorial.
+## Language guide
 
-> Keep in mind that writing parsers is a tedious task, so try to make the language syntax as simple as possible.
+A source file contains one expression. The runner prints its value. Line comments start with `--`.
 
-For inspiration:
+```text
+let rec factorial(n) =
+    if n <= 1 then 1 else n * factorial(n - 1)
+in factorial(10)
+```
 
-* Learn [LISP](https://books.ifmo.ru/file/pdf/1918.pdf) - a programming language with very simple syntax.
-* Combinatorial parsers and the [fparsec](https://www.quanttec.com/fparsec/) library if you want to implement a language with more complex syntax.
-* [Top-Down Parser in F#](https://github.com/fholm/Vaughan).
-* Interesting blog post about [parsing in F#](https://www.erikschierboom.com/2016/12/10/parsing-text-in-fsharp/).
-* Parsing using [FsLex and FsYacc](https://realfiction.net/posts/lexing-and-parsing-in-f/) tools (not recommended).
-* Implementation of [Scheme in F#](https://github.com/AshleyF/FScheme) - you can review this project for inspiration, but don't borrow code from it!
+`let x = value in body` binds a name in the body. `fn x -> body` creates a unary function that captures its lexical environment. For multiple arguments, nest functions and calls, as in `(fn x -> fn y -> x + y)(2)(3)`. `let rec f(x) = body in scope` also binds `f` inside its own body.
 
-## Evaluation Criteria
+The value types are arbitrary-precision integers, booleans, immutable lists, functions and suspensions. Lists can contain mixed types. `::` prepends an element. `==` compares integers, booleans and lists structurally. Integer division truncates toward zero. `if` evaluates its condition and then only the selected branch. Calls evaluate their arguments eagerly. Use `later(expr)` to capture an expression and its environment, and `force(suspension)` to evaluate it once and reuse the result.
 
-* Project Statement: What makes your language or its implementation unique/interesting/excitement
-* Universality (Turing Completeness)
-* Sample programs (including factorial, but not limited to it)
-* Originality and beauty of syntax
-* Documentation
-* Beauty of implementation
+```text
+[40, 55, 80, 95]
+|> filter(fn score -> 60 <= score)
+|> map(fn score -> score + 5)
+|> fold(fn total -> fn score -> total + score)(0)
+```
 
-The preferred implementation language is F#.
+`value |> fnValue` applies the function on the right to the value on the left. From tightest to loosest, the operators are calls, unary minus, `* /`, `+ -`, `::`, `== < <=`, and `|>`. Prepending groups right to left. Other binary operators group left to right.
 
-In the documentation, explicitly list which language features you implemented:
+| Library function | Result |
+| --- | --- |
+| `empty(xs)` | Whether the list is empty |
+| `head(xs)`, `tail(xs)` | First element or remaining list. Both require a nonempty list. |
+| `map(f)(xs)` | Results of applying `f` to each element |
+| `filter(predicate)(xs)` | Elements for which the predicate returns `true` |
+| `fold(step)(seed)(xs)` | Left fold using `step(accumulator)(element)` |
+| `force(suspension)` | Memoized result of a suspension |
 
-* [ ] Named variables (`let`)
-* [ ] Recursion
-* [ ] Lazy evaluation
-* [ ] Functions
-* [ ] Closures
-* [ ] Library functions: file input/output
-* [ ] Lists / Sequences
-* [ ] Library functions: lists/sequences
+## Implemented features
 
-## Project Statement
+- [x] Named variables with `let`
+- [x] Recursion with `let rec`
+- [x] Explicit lazy evaluation with `later` and `force`
+- [x] First-class functions
+- [x] Lexical closures
+- [ ] File input and output library functions
+- [x] Immutable lists and user-defined lazy streams
+- [x] List library functions
 
-An important part of the project is this project statement. Your goal is to invent a language and implement it in such a way that it would be original and exciting, making it different from standard tutorials on the internet, or the average implementation that a coding agent will create. Please describe why your project is interesting, how it differs from "average" implementation, and what are you especially proud of.
+## Implementation and expressiveness
 
-## Use of Generative AI
+[Syntax.fsx](Syntax.fsx) tokenizes source and parses it into a discriminated union using recursive descent and precedence climbing. [Runtime.fsx](Runtime.fsx) evaluates the tree with immutable maps for environments. Its closure representation captures the lexical environment, and F# lazy values cache suspended computations. [sprig.fsx](sprig.fsx) handles source file input, output and exit codes.
 
-You may or may not chose to use generative AI for implementation of your programming language. If you chose to use generative AI, you need to explicitly describe the process of using it: which prompts you were using, which tests suites you developed and how, did you use side-by-side documentation, etc. Also, even when using generative AI, it is your responsibility to ensure that project code is purely functional. 
+Sprig's lambda-calculus core consists of variables, lambda abstraction and application. With theoretically unbounded resources, it can also express a two-counter machine. A recursive function carries the instruction number and both nonnegative integer counters as curried arguments. Nested conditionals dispatch instructions by number. An increment changes the corresponding counter and recurs with the next instruction. A conditional decrement tests for zero, then recurs with the appropriate counter and instruction. A halt instruction returns a value. The actual interpreter is bounded by the host's available memory and stack.
 
-> Using generative AI without explicitly indicating so is a violation of academic principles.
+## Project and AI use
 
-## Repository
+Individual submission for the Functional Programming course by Gleb Karnaukhov.
 
-Please, fork this repository to your own GitHub and work on the project there. At the end of the project,
-you need to submit the link together with the video (more info provided by your instructor).
-
-## Phased Work
-
-Since the project is quite large, it should be done in stages, uploading your code to GitHub at each stage:
-
-* Stage 1: Development of abstract syntax tree and parser for your language + one sample program.
-* Stage 2: Development of interpreter/compiler for your language.
-* Stage 3: Writing example programs and documentation.
-
-> Of course, you can change the language at later stages if you deem it necessary.
-
-## Authors
-
-Don't forget to mention your team in the README.md file, also indicating who did what. Also, the README.md file should include a brief guide to your language and some short code examples.
-
-Name | Role in Project
-------------------|---------------------
-... | ...
-
+The prompt supplied the assignment and the course repository and asked for an
+implementation of the homework. Generative AI drafted the language design in
+F# along with the parser and evaluator. It also helped write the examples,
+documentation and tests. The 26 tests cover operator precedence, closures,
+recursion, delayed evaluation and error handling. They also run all four
+example programs.

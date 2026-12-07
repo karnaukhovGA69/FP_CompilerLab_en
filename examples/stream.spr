@@ -1,0 +1,9 @@
+-- Each node holds a value and a suspended tail
+let rec from(n) = [n, later(from(n + 1))] in
+let rec take(count) = fn stream ->
+    if count <= 0 then []
+    else
+        let first = head(stream) in
+        if count == 1 then [first]
+        else first :: take(count - 1)(stream |> tail |> head |> force)
+in from(7) |> take(5)

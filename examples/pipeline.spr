@@ -1,0 +1,5 @@
+-- Add five points to passing scores before summing them
+[40, 55, 80, 95]
+|> filter(fn score -> 60 <= score)
+|> map(fn score -> score + 5)
+|> fold(fn total -> fn score -> total + score)(0)
