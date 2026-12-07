@@ -1,0 +1,4 @@
+-- Factorial uses one recursive branch and one base case
+let rec factorial(n) =
+    if n <= 1 then 1 else n * factorial(n - 1)
+in factorial(10)
